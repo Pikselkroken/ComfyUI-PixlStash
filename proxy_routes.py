@@ -185,6 +185,12 @@ async def proxy_characters(request: web.Request) -> web.Response:
     return await _proxy_get(request, "/api/v1/characters")
 
 
+async def proxy_studio(request: web.Request) -> web.Response:
+    return await _proxy_get(
+        request, "/api/v1/studio/overview", min_server_version="2.1.0"
+    )
+
+
 async def proxy_sort_mechanisms(request: web.Request) -> web.Response:
     return await _proxy_get(request, "/api/v1/sort_mechanisms")
 
@@ -595,6 +601,7 @@ def register_routes() -> None:
         r = PromptServer.instance.routes
         r.get("/pixlstash/projects")(proxy_projects)
         r.get("/pixlstash/picture_sets")(proxy_picture_sets)
+        r.get("/pixlstash/studio/overview")(proxy_studio)
         r.get("/pixlstash/characters")(proxy_characters)
         r.get("/pixlstash/sort_mechanisms")(proxy_sort_mechanisms)
         r.get("/pixlstash/pictures")(proxy_pictures)

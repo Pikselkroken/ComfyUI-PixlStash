@@ -67,6 +67,50 @@ app.settings.get("PixlStash.APIToken").onChange();
 results.retrying = broken();
 await turns();
 results.recovered = broken();
+const requests = [];
+globalThis.fetch = async path => {
+    requests.push(path);
+    return { ok: true, json: async () => ({
+        locations: [
+            { kind: "location", name: "Beach", id: 2, picture_ids: [4, 5] },
+            { kind: "location", name: "Park", id: 3, picture_ids: [6] },
+        ],
+        cast: [{ kind: "cast", name: "Sam", id: 8, headshot_ids: [10], body_ids: [11] }],
+    }) };
+};
+async function studio(kind, link, saved) {
+    const type = { prototype: {} };
+    await extension.beforeRegisterNodeDef(type, { name: "PixlStash" + kind + "Loader" });
+    const node = Object.create(type.prototype);
+    node.inputs = [{name: "pixlstash_project", link}];
+    node.setDirtyCanvas = node.addWidget = () => {};
+    node.widgets = ["studio_item", "angle"].map((name, i) => ({
+        name, options: {}, value: saved?.[i] ?? "(loading…)",
+    }));
+    node.onNodeCreated();
+    return node.widgets;
+}
+const [place, view] = await studio("Location", null);
+place.options.values;
+await turns();
+results.places = place.options.values;
+place.value = "Beach #2";
+place.callback();
+results.beach = view.options.values;
+view.value = "Reverse #5";
+place.value = "Park #3";
+place.callback();
+results.switched = [view.value, view.options.values];
+app.graph.links[1] = {origin_id: 3, origin_slot: 0};
+app.graph.getNodeById = () => ({
+    outputs: [{name: "pixlstash_project"}],
+    widgets: [{name: "pixlstash_project", value: "Film #12"}],
+});
+const [person, shot] = await studio("Cast", 1, ["Sam #8", "Body 1 #11"]);
+shot.options.values;
+await turns();
+results.cast = [person.options.values, shot.options.values, shot.value];
+results.requests = requests;
 console.log(JSON.stringify(results));
 """
 
@@ -105,6 +149,20 @@ class DynamicComboTests(unittest.TestCase):
         if done.returncode:
             raise AssertionError(done.stderr)
         cls.results = json.loads(done.stdout.strip().splitlines()[-1])
+
+    def test_studio_angles_follow_the_item_and_saved_cast_selection(self):
+        none = "— None —"
+        self.assertEqual(self.results["places"], [none, "Beach #2", "Park #3"])
+        self.assertEqual(self.results["beach"], [none, "Front #4", "Reverse #5"])
+        self.assertEqual(self.results["switched"], [none, [none, "Front #6"]])
+        self.assertEqual(
+            self.results["cast"],
+            [[none, "Sam #8"], [none, "Headshot 1 #10", "Body 1 #11"], "Body 1 #11"],
+        )
+        unfiltered, scoped = self.results["requests"]
+        self.assertNotIn("project_id", unfiltered)
+        self.assertIn("stills_only=true", unfiltered)
+        self.assertIn("project_id=12", scoped)
 
     def test_loading_is_shown_until_the_list_arrives(self):
         self.assertEqual(self.results["while_loading"], "(loading…)")
