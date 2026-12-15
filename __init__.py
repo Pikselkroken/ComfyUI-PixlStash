@@ -19,6 +19,12 @@ ComfyUI Settings › PixlStash and injected automatically at run time.
 from .nodes.project_loader import PixlStashProjectLoader
 from .nodes.set_loader import PixlStashSetLoader
 from .nodes.character_loader import PixlStashCharacterLoader
+from .nodes.studio_loader import (
+    PixlStashLocationLoader,
+    PixlStashWardrobeLoader,
+    PixlStashPropLoader,
+    PixlStashCastLoader,
+)
 from .nodes.picture_loader import PixlStashPictureLoader
 from .nodes.picture_saver import PixlStashPictureSaver
 from .nodes.video_saver import PixlStashVideoSaver
@@ -45,6 +51,10 @@ register_routes()
 register_serve_routes()
 
 NODE_CLASS_MAPPINGS = {
+    "PixlStashLocationLoader": PixlStashLocationLoader,
+    "PixlStashWardrobeLoader": PixlStashWardrobeLoader,
+    "PixlStashPropLoader": PixlStashPropLoader,
+    "PixlStashCastLoader": PixlStashCastLoader,
     "PixlStashProjectLoader": PixlStashProjectLoader,
     "PixlStashSetLoader": PixlStashSetLoader,
     "PixlStashCharacterLoader": PixlStashCharacterLoader,
@@ -68,6 +78,10 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "PixlStashLocationLoader": "PixlStash Location Loader",
+    "PixlStashWardrobeLoader": "PixlStash Wardrobe Loader",
+    "PixlStashPropLoader": "PixlStash Prop Loader",
+    "PixlStashCastLoader": "PixlStash Cast Loader",
     "PixlStashProjectLoader": "PixlStash Project Loader",
     "PixlStashSetLoader": "PixlStash Set Loader",
     "PixlStashCharacterLoader": "PixlStash Character Loader",

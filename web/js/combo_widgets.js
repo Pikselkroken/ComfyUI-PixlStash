@@ -41,6 +41,11 @@ const S_SSL   = "PixlStash.VerifySSL";
 
 /** Minimum required PixlStash server version per node type. */
 const NODE_MIN_VERSION = {
+    "PixlStashLocationLoader": "2.1.0",
+    "PixlStashWardrobeLoader": "2.1.0",
+    "PixlStashPropLoader": "2.1.0",
+    "PixlStashCastLoader": "2.1.0",
+
     "PixlStashProjectLoader":   "1.2.0",
     "PixlStashCharacterLoader": "1.2.0",
     "PixlStashSetLoader":       "1.2.0",
@@ -236,9 +241,10 @@ function extractId(value) {
  * Follow the link on `inputName` to the origin node and read the widget
  * value for that output slot, returning the numeric ID portion only.
  */
-function getWiredValue(node, inputName) {
+function getWiredValue(node, inputName, seen = new Set()) {
     const slotIdx = node.inputs?.findIndex(i => i.name === inputName);
-    if (slotIdx < 0) return "";
+    if (slotIdx == null || slotIdx < 0 || seen.has(node)) return "";
+    seen.add(node);
 
     const linkId = node.inputs[slotIdx].link;
     if (linkId == null) return "";
@@ -250,8 +256,12 @@ function getWiredValue(node, inputName) {
     if (!origin) return "";
 
     const outputName = origin.outputs?.[link.origin_slot]?.name;
+    const studio = origin.studioOutput?.(outputName);
+    if (studio !== undefined) return studio;
     const w = origin.widgets?.find(w => w.name === outputName);
-    return extractId(w?.value);
+    if (w) return extractId(w.value);
+    // Loaders pass their wired project through to the matching output.
+    return getWiredValue(origin, outputName, seen);
 }
 
 /**
@@ -441,6 +451,7 @@ function _invalidateKind(kind) {
  */
 function _invalidateAll() {
     _optsCache.clear();
+    studioCache.clear();
     _versionCache.clear();
     _rowLookups.clear();
     app.graph?.setDirtyCanvas?.(true, true);
@@ -488,12 +499,108 @@ function bindDynamicValues(node, widget, kind, getProjectId) {
     });
 }
 
+const STUDIO_LISTS = {
+    PixlStashLocationLoader: "locations",
+    PixlStashWardrobeLoader: "outfits",
+    PixlStashPropLoader: "props",
+    PixlStashCastLoader: "cast",
+};
+
+function studioAngles(item) {
+    if (item.kind === "cast") {
+        return [
+            ...item.headshot_ids.map((id, i) => fmt(id, `Headshot ${i + 1}`)),
+            ...item.body_ids.map((id, i) => fmt(id, `Body ${i + 1}`)),
+        ];
+    }
+    const labels = item.kind === "location"
+        ? ["Front", "Reverse", "Left", "Right"]
+        : ["Front", "¾", "Side", "Back"];
+    return item.picture_ids.map((id, i) => fmt(id, labels[i] ?? `Angle ${i + 1}`));
+}
+
+// All four pickers share one overview per project. Resolve the current card
+// on each read so a late response cannot populate another project's angles.
+const studioCache = new Map();
+
+function bindStudio(node, list) {
+    const item = node.widgets.find(w => w.name === "studio_item");
+    const angle = node.widgets.find(w => w.name === "angle");
+    const project = () => findUpstreamProjectId(node);
+    let lastRows, labels, cards;
+    function choices(widget) {
+        const pid = project();
+        let entry = studioCache.get(pid);
+        if (!entry) {
+            entry = { message: LOADING_LABEL };
+            studioCache.set(pid, entry);
+            const params = { stills_only: "true" };
+            if (pid) params.project_id = pid;
+            proxyFetch("/pixlstash/studio/overview", getSettingsCredentials(), params)
+                .then(data => { entry.data = data; })
+                .catch(err => { entry.message = `⚠ ${err.message}`; })
+                .finally(() => node.setDirtyCanvas(true, true));
+        }
+        if (!entry.data) {
+            return extractId(widget.value) ? [widget.value, entry.message] : [entry.message];
+        }
+        const rows = entry.data[list];
+        // ComfyUI reads these lists on every draw. Index the cards once.
+        if (rows !== lastRows) {
+            lastRows = rows;
+            cards = new Map(rows.map(row => [String(row.id), row]));
+            labels = [NONE_LABEL, ...rows.map(row => fmt(row.id, row.name))];
+        }
+        const selected = cards.get(extractId(item.value));
+        const options = widget === item ? labels
+            : [NONE_LABEL, ...(selected ? studioAngles(selected) : [])];
+        // Keep a saved pick through renames and reordering. Never silently
+        // substitute another picture if the selected one has disappeared.
+        const id = extractId(widget.value);
+        const value = widget === item
+            ? (selected ? fmt(selected.id, selected.name) : NONE_LABEL)
+            : options.find(label => extractId(label) === id) ?? NONE_LABEL;
+        if (widget.value !== value) widget.value = value;
+        return options;
+    }
+    for (const widget of [item, angle]) {
+        Object.defineProperty(widget.options, "values", {
+            configurable: true,
+            get: () => choices(widget),
+            set() {},
+        });
+    }
+    // Downstream pickers read this node's outputs from the selected card,
+    // as load_studio returns them: the wearer is an outfit's character.
+    node.studioOutput = name => {
+        const id = extractId(item.value);
+        if (name === "pixlstash_set") return list === "cast" ? "" : id;
+        if (name !== "pixlstash_character") return undefined;
+        if (list === "cast") return id;
+        if (list !== "outfits" || !id) return "";
+        const card = studioCache.get(project())?.data?.outfits
+            ?.find(row => String(row.id) === id);
+        return card?.character_id ? String(card.character_id) : "";
+    };
+    const previous = item.callback;
+    item.callback = (...args) => {
+        previous?.(...args);
+        angle.value = NONE_LABEL;
+        node.setDirtyCanvas(true, true);
+    };
+    node.addWidget("button", "Refresh Studio", null, () => {
+        studioCache.delete(project());
+        node.setDirtyCanvas(true, true);
+    }, { serialize: false });
+}
+
 /**
  * Reset all PixlStash combo widgets on downstream nodes to “— None —”
  * and invalidate the sets/characters caches so they re-fetch with the
  * new project filter.
  */
 function resetDownstreamFilters(node) {
+    studioCache.clear();
     _invalidateKind("sets");
     _invalidateKind("characters");
 
@@ -509,7 +616,8 @@ function resetDownstreamFilters(node) {
                 if (!target) continue;
                 let dirty = false;
                 for (const w of target.widgets ?? []) {
-                    if (w.name === "pixlstash_set" || w.name === "pixlstash_character") {
+                    if (w.name === "pixlstash_set" || w.name === "pixlstash_character"
+                        || (STUDIO_LISTS[target.comfyClass] && ["studio_item", "angle"].includes(w.name))) {
                         w.value = NONE_LABEL;
                         dirty = true;
                     }
@@ -1626,6 +1734,14 @@ app.registerExtension({
                     prevCb?.(...args);
                     resetDownstreamFilters(this);
                 };
+            };
+        }
+
+        if (STUDIO_LISTS[nodeData.name]) {
+            const orig = nodeType.prototype.onNodeCreated;
+            nodeType.prototype.onNodeCreated = function () {
+                orig?.call(this);
+                bindStudio(this, STUDIO_LISTS[nodeData.name]);
             };
         }
 

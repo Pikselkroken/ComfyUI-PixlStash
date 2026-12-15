@@ -169,6 +169,13 @@ class PixlStashPictureLoader:
                 "Videos are left out: this loads still pictures."
             )
 
+        return self._load_images(
+            client, ids, pixlstash_project, pixlstash_set, pixlstash_character
+        )
+
+    def _load_images(
+        self, client, ids, pixlstash_project, pixlstash_set, pixlstash_character
+    ):
         pil_pairs: list[tuple[Image.Image, np.ndarray]] = []
         # The lock is what came back, not what was asked for: a picture that
         # 404s is skipped below, and reporting it would tell PixlStash the

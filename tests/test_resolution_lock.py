@@ -196,6 +196,82 @@ class PayloadShapeTests(unittest.TestCase):
                 self.assertIsNone(lock.shelf_model("vae", sha256=raw)["sha256"])
 
 
+class StudioLoaderTests(unittest.TestCase):
+    def setUp(self):
+        self.module = boot.load("nodes.studio_loader")
+        self.client = mock.Mock()
+        for name, value in (
+            ("read_credentials", ("https://vault.example", "t", True)),
+            ("make_client", self.client),
+        ):
+            patch = mock.patch.object(self.module, name, return_value=value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_only_the_selected_still_is_loaded_and_locked(self):
+        for cls, row, expected in (
+            (self.module.PixlStashLocationLoader, {"picture_ids": [7, 9]}, ("4", "")),
+            (self.module.PixlStashPropLoader, {"picture_ids": [7, 9]}, ("4", "")),
+            (
+                self.module.PixlStashWardrobeLoader,
+                {"picture_ids": [9], "character_id": 2},
+                ("4", "2"),
+            ),
+            (
+                self.module.PixlStashCastLoader,
+                {"headshot_ids": [7], "body_ids": [9]},
+                ("", "4"),
+            ),
+        ):
+            with self.subTest(cls=cls):
+                self.client.get.return_value.json.return_value = {
+                    cls.collection: [{"id": 4, **row}]
+                }
+                node = cls()
+                with mock.patch.object(
+                    node, "_fetch_image", return_value=(_Pil(), _Arr())
+                ) as fetch:
+                    out = node.load_studio("Card #4", "Angle #9", "3")
+                self.client.get.assert_called_with(
+                    "/api/v1/studio/overview",
+                    params={"project_id": "3", "stills_only": "true"},
+                )
+                fetch.assert_called_once_with(self.client, 9)
+                self.assertEqual(out["result"][2:], ("3", *expected, 1))
+                self.assertEqual(out["ui"][lock.UI_KEY][0]["pictures"], [9])
+
+    def test_reassigned_wearer_reruns_with_unchanged_inputs(self):
+        cls = self.module.PixlStashWardrobeLoader
+
+        def key(**row):
+            self.client.get.return_value.json.return_value = {
+                "outfits": [{"id": 4, "picture_ids": [9], **row}]
+            }
+            return cls.IS_CHANGED("Coat #4", "Front #9", "3")
+
+        before = key(character_id=2)
+        self.assertEqual(before, key(character_id=2))
+        self.assertNotEqual(before, key(character_id=5))
+        self.assertNotEqual(before, key(character_id=None))
+        # A still that left the card must not be served from the cache.
+        self.assertNotEqual(key(picture_ids=[7]), key(picture_ids=[7]))
+
+    def test_no_project_and_stale_selections(self):
+        self.client.get.return_value.json.return_value = {
+            "props": [{"id": 4, "picture_ids": [7]}]
+        }
+        node = self.module.PixlStashPropLoader()
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            node.load_studio("Card #4", "Angle #9")
+        self.client.get.assert_called_once_with(
+            "/api/v1/studio/overview", params={"stills_only": "true"}
+        )
+        with self.assertRaisesRegex(RuntimeError, "current project"):
+            node.load_studio("Card #8", "Angle #7")
+        with self.assertRaisesRegex(RuntimeError, "choose"):
+            node.load_studio("Card #4", "— None —")
+
+
 class PictureLockTests(unittest.TestCase):
     """The lock is the batch, not the request."""
 
