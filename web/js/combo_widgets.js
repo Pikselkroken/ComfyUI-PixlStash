@@ -241,9 +241,10 @@ function extractId(value) {
  * Follow the link on `inputName` to the origin node and read the widget
  * value for that output slot, returning the numeric ID portion only.
  */
-function getWiredValue(node, inputName) {
+function getWiredValue(node, inputName, seen = new Set()) {
     const slotIdx = node.inputs?.findIndex(i => i.name === inputName);
-    if (slotIdx < 0) return "";
+    if (slotIdx == null || slotIdx < 0 || seen.has(node)) return "";
+    seen.add(node);
 
     const linkId = node.inputs[slotIdx].link;
     if (linkId == null) return "";
@@ -255,8 +256,12 @@ function getWiredValue(node, inputName) {
     if (!origin) return "";
 
     const outputName = origin.outputs?.[link.origin_slot]?.name;
+    const studio = origin.studioOutput?.(outputName);
+    if (studio !== undefined) return studio;
     const w = origin.widgets?.find(w => w.name === outputName);
-    return extractId(w?.value);
+    if (w) return extractId(w.value);
+    // Loaders pass their wired project through to the matching output.
+    return getWiredValue(origin, outputName, seen);
 }
 
 /**
@@ -565,6 +570,18 @@ function bindStudio(node, list) {
             set() {},
         });
     }
+    // Downstream pickers read this node's outputs from the selected card,
+    // as load_studio returns them: the wearer is an outfit's character.
+    node.studioOutput = name => {
+        const id = extractId(item.value);
+        if (name === "pixlstash_set") return list === "cast" ? "" : id;
+        if (name !== "pixlstash_character") return undefined;
+        if (list === "cast") return id;
+        if (list !== "outfits" || !id) return "";
+        const card = studioCache.get(project())?.data?.outfits
+            ?.find(row => String(row.id) === id);
+        return card?.character_id ? String(card.character_id) : "";
+    };
     const previous = item.callback;
     item.callback = (...args) => {
         previous?.(...args);

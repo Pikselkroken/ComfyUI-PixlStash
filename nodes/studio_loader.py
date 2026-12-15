@@ -35,15 +35,30 @@ class _StudioLoader(PixlStashPictureLoader):
         }
 
     @classmethod
+    def IS_CHANGED(cls, studio_item, angle, pixlstash_project=""):
+        # The card's wearer and stills change on the server while the inputs
+        # stay the same, so the cache key is what the card resolves to now.
+        # On any failure load_studio runs and reports the error itself.
+        try:
+            _, picture_id, set_id, character_id = cls._resolve(
+                studio_item, angle, pixlstash_project
+            )
+        except Exception:  # noqa: BLE001
+            return float("nan")
+        return repr((picture_id, set_id, character_id))
+
+    @classmethod
     def VALIDATE_INPUTS(cls, studio_item, angle):
         # ComfyUI only knows the placeholder. Validate live membership at run time.
         return True
 
-    def load_studio(self, studio_item, angle, pixlstash_project=""):
+    @classmethod
+    def _resolve(cls, studio_item, angle, pixlstash_project):
+        """Return the client, picture id, set id and character id to load."""
         item_id = _extract_id(studio_item)
         picture_id = _extract_id(angle)
         if not item_id or not picture_id:
-            raise RuntimeError(f"PixlStash: choose {self.item_label} and an angle.")
+            raise RuntimeError(f"PixlStash: choose {cls.item_label} and an angle.")
 
         url, token, verify_ssl = read_credentials()
         if not url or not token:
@@ -56,14 +71,14 @@ class _StudioLoader(PixlStashPictureLoader):
             params["project_id"] = pixlstash_project
         overview = client.get("/api/v1/studio/overview", params=params).json()
         item = next(
-            (row for row in overview[self.collection] if str(row["id"]) == item_id),
+            (row for row in overview[cls.collection] if str(row["id"]) == item_id),
             None,
         )
         if item is None:
             raise RuntimeError(
-                f"PixlStash: choose {self.item_label} in the current project."
+                f"PixlStash: choose {cls.item_label} in the current project."
             )
-        cast = self.collection == "cast"
+        cast = cls.collection == "cast"
         pictures = (
             item["headshot_ids"] + item["body_ids"] if cast else item["picture_ids"]
         )
@@ -71,12 +86,19 @@ class _StudioLoader(PixlStashPictureLoader):
             raise RuntimeError(
                 "PixlStash: this angle is unavailable. Select an angle again."
             )
-        return self._load_images(
+        return (
             client,
-            [int(picture_id)],
-            pixlstash_project,
+            int(picture_id),
             "" if cast else item_id,
             item_id if cast else str(item.get("character_id") or ""),
+        )
+
+    def load_studio(self, studio_item, angle, pixlstash_project=""):
+        client, picture_id, set_id, character_id = self._resolve(
+            studio_item, angle, pixlstash_project
+        )
+        return self._load_images(
+            client, [picture_id], pixlstash_project, set_id, character_id
         )
 
 

@@ -240,6 +240,22 @@ class StudioLoaderTests(unittest.TestCase):
                 self.assertEqual(out["result"][2:], ("3", *expected, 1))
                 self.assertEqual(out["ui"][lock.UI_KEY][0]["pictures"], [9])
 
+    def test_reassigned_wearer_reruns_with_unchanged_inputs(self):
+        cls = self.module.PixlStashWardrobeLoader
+
+        def key(**row):
+            self.client.get.return_value.json.return_value = {
+                "outfits": [{"id": 4, "picture_ids": [9], **row}]
+            }
+            return cls.IS_CHANGED("Coat #4", "Front #9", "3")
+
+        before = key(character_id=2)
+        self.assertEqual(before, key(character_id=2))
+        self.assertNotEqual(before, key(character_id=5))
+        self.assertNotEqual(before, key(character_id=None))
+        # A still that left the card must not be served from the cache.
+        self.assertNotEqual(key(picture_ids=[7]), key(picture_ids=[7]))
+
     def test_no_project_and_stale_selections(self):
         self.client.get.return_value.json.return_value = {
             "props": [{"id": 4, "picture_ids": [7]}]
