@@ -2,7 +2,10 @@
   "1": {
     "class_type": "LoadImage",
     "inputs": {
-      "image": ""
+      "image": "example.png"
+    },
+    "_meta": {
+      "title": "Picture (selection in alpha)"
     }
   },
   "2": {
@@ -30,37 +33,48 @@
       "mask_blend_pixels": 32,
       "mask_hipass_filter": 0.1,
       "extend_for_outpainting": false,
-      "extend_up_factor": 1,
-      "extend_down_factor": 1,
-      "extend_left_factor": 1,
-      "extend_right_factor": 1,
+      "extend_up_factor": 1.0,
+      "extend_down_factor": 1.0,
+      "extend_left_factor": 1.0,
+      "extend_right_factor": 1.0,
       "context_from_mask_extend_factor": 1.6,
       "output_resize_to_target_size": true,
       "output_target_width": 1024,
       "output_target_height": 1024,
       "output_padding": "16",
       "device_mode": "gpu (much faster)"
+    },
+    "_meta": {
+      "title": "Crop to selection + context"
     }
   },
   "3": {
     "class_type": "UNETLoader",
     "inputs": {
-      "unet_name": "flux-2-klein-9b.safetensors",
-      "weight_dtype": "fp8_e4m3fn_fast"
+      "unet_name": "flux-2-klein-9b-fp8.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "UNETLoader"
     }
   },
   "7": {
-    "class_type": "CLIPLoader",
+    "class_type": "PixlStashCLIPLoader",
     "inputs": {
-      "clip_name": "qwen_3_8b_fp8mixed.safetensors",
-      "type": "flux2",
-      "device": "default"
+      "clip_sha256": "abad16806e0cbabc54e0325d6565847443fe396d5f0be38bb3cd3fe75a1201d6",
+      "type": "flux2"
+    },
+    "_meta": {
+      "title": "CLIPLoader"
     }
   },
   "8": {
-    "class_type": "VAELoader",
+    "class_type": "PixlStashVAELoader",
     "inputs": {
-      "vae_name": "flux2-vae.safetensors"
+      "vae_sha256": "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5"
+    },
+    "_meta": {
+      "title": "VAELoader"
     }
   },
   "9": {
@@ -70,7 +84,10 @@
         "7",
         0
       ],
-      "text": ""
+      "text": "Change the masked area as described, and keep everything else exactly as it is."
+    },
+    "_meta": {
+      "title": "Edit instruction (Positive Prompt)"
     }
   },
   "10": {
@@ -80,6 +97,9 @@
         "9",
         0
       ]
+    },
+    "_meta": {
+      "title": "ConditioningZeroOut"
     }
   },
   "11": {
@@ -93,6 +113,9 @@
         "8",
         0
       ]
+    },
+    "_meta": {
+      "title": "VAEEncode"
     }
   },
   "12": {
@@ -106,6 +129,9 @@
         "2",
         2
       ]
+    },
+    "_meta": {
+      "title": "SetLatentNoiseMask"
     }
   },
   "13": {
@@ -131,6 +157,9 @@
         "12",
         0
       ]
+    },
+    "_meta": {
+      "title": "SamplerCustomAdvanced"
     }
   },
   "14": {
@@ -144,6 +173,9 @@
         "8",
         0
       ]
+    },
+    "_meta": {
+      "title": "VAEDecode"
     }
   },
   "15": {
@@ -157,6 +189,9 @@
         "14",
         0
       ]
+    },
+    "_meta": {
+      "title": "InpaintStitchImproved"
     }
   },
   "16": {
@@ -166,7 +201,10 @@
         "15",
         0
       ],
-      "filename_prefix": "PixlStash"
+      "filename_prefix": "Inpaint-Flux2Klein9B"
+    },
+    "_meta": {
+      "title": "SaveImage"
     }
   },
   "17": {
@@ -180,6 +218,9 @@
         "11",
         0
       ]
+    },
+    "_meta": {
+      "title": "ReferenceLatent"
     }
   },
   "18": {
@@ -197,13 +238,19 @@
         "10",
         0
       ],
-      "cfg": 1
+      "cfg": 1.0
+    },
+    "_meta": {
+      "title": "CFGGuider"
     }
   },
   "19": {
     "class_type": "KSamplerSelect",
     "inputs": {
       "sampler_name": "euler"
+    },
+    "_meta": {
+      "title": "KSamplerSelect"
     }
   },
   "20": {
@@ -212,12 +259,18 @@
       "steps": 4,
       "width": 1024,
       "height": 1024
+    },
+    "_meta": {
+      "title": "Flux2Scheduler"
     }
   },
   "21": {
     "class_type": "RandomNoise",
     "inputs": {
-      "noise_seed": 0
+      "noise_seed": 1
+    },
+    "_meta": {
+      "title": "RandomNoise"
     }
   }
 }
