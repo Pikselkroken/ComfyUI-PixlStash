@@ -36,10 +36,10 @@ read them at runtime, so they never end up in saved workflow JSON.
 | Project Loader | Picks a project. Outputs a wire to scope other nodes. | 1.0 | 1.0 |
 | Set Loader | Picks a set inside a project. | 1.0 | 1.0 |
 | Character Loader | Picks a character. | 1.0 | 1.2.1 |
-| Location Loader | Picks a Studio location and a view. | Unreleased | 2.1 |
-| Wardrobe Loader | Picks an outfit and an angle. | Unreleased | 2.1 |
-| Prop Loader | Picks a prop and an angle. | Unreleased | 2.1 |
-| Cast Loader | Picks a cast member and a headshot or body shot. | Unreleased | 2.1 |
+| Location Loader | Picks a Studio location and a view. | 2.0 | 2.1 |
+| Wardrobe Loader | Picks an outfit and an angle. | 2.0 | 2.1 |
+| Prop Loader | Picks a prop and an angle. | 2.0 | 2.1 |
+| Cast Loader | Picks a cast member and a headshot or body shot. | 2.0 | 2.1 |
 | Picture Loader | Loads images as `IMAGE` and `MASK`. Pick them in a thumbnail browser, or leave the selection empty to fetch everything matching the wired filters. Stills only: videos are left out, as Load Image leaves them out. | 1.0 | 1.0 |
 | Picture Saver | Uploads images, optionally filed under a project, set or character. Can embed the workflow in PNGs. | 1.0 | 1.0 |
 | Video Saver | ComfyUI's Save Video, saving to PixlStash: the same format, codec and encoding options, with the video optionally filed under a project, set or character. Can embed the workflow in the file. | 1.7 | 1.2 |
@@ -71,6 +71,8 @@ extra wiring.
 Choose a Studio card in **studio_item**, then choose a still in **angle**.
 Connect a Project Loader to narrow the cards to one project, or leave it
 disconnected to browse all projects. Use **Refresh Studio** after editing cards.
+
+![Location, Prop and Wardrobe Loaders, each picking a Studio card and an angle and feeding a Preview Image](screenshots/StudioNodes.jpg)
 
 Each loader returns one `IMAGE` and `MASK` with the same outputs as Picture
 Loader. Locations, outfits and props pass along their set. Cast passes along

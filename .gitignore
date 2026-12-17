@@ -222,3 +222,8 @@ node.zip
 *.mp4
 *.mov
 *.webm
+
+# Local-only files
+.claude/settings.local.json
+tmp/
+uv.lock

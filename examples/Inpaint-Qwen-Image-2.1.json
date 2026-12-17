@@ -2,7 +2,10 @@
   "1": {
     "class_type": "LoadImage",
     "inputs": {
-      "image": ""
+      "image": "example.png"
+    },
+    "_meta": {
+      "title": "Picture (selection in alpha)"
     }
   },
   "2": {
@@ -40,6 +43,9 @@
       "output_target_height": 1024,
       "output_padding": "16",
       "device_mode": "gpu (much faster)"
+    },
+    "_meta": {
+      "title": "Crop to selection + context"
     }
   },
   "3": {
@@ -47,6 +53,9 @@
     "inputs": {
       "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
       "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "UNETLoader"
     }
   },
   "4": {
@@ -58,19 +67,28 @@
       ],
       "device": "auto",
       "dtype": "default"
+    },
+    "_meta": {
+      "title": "QwenImage21Cache"
     }
   },
   "7": {
-    "class_type": "CLIPLoader",
+    "class_type": "PixlStashCLIPLoader",
     "inputs": {
-      "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+      "clip_sha256": "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f",
       "type": "qwen_image"
+    },
+    "_meta": {
+      "title": "CLIPLoader"
     }
   },
   "8": {
-    "class_type": "VAELoader",
+    "class_type": "PixlStashVAELoader",
     "inputs": {
-      "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      "vae_sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"
+    },
+    "_meta": {
+      "title": "VAELoader"
     }
   },
   "9": {
@@ -80,7 +98,7 @@
         "7",
         0
       ],
-      "prompt": "",
+      "prompt": "Change the masked area as described, and keep everything else exactly as it is.",
       "negative_prompt": "",
       "resolution": 1024,
       "vae": [
@@ -91,6 +109,9 @@
         "2",
         1
       ]
+    },
+    "_meta": {
+      "title": "Edit instruction (Positive Prompt)"
     }
   },
   "10": {
@@ -100,6 +121,9 @@
         "9",
         0
       ]
+    },
+    "_meta": {
+      "title": "ConditioningZeroOut"
     }
   },
   "11": {
@@ -113,6 +137,9 @@
         "8",
         0
       ]
+    },
+    "_meta": {
+      "title": "VAEEncode"
     }
   },
   "12": {
@@ -126,6 +153,9 @@
         "2",
         2
       ]
+    },
+    "_meta": {
+      "title": "SetLatentNoiseMask"
     }
   },
   "13": {
@@ -151,6 +181,9 @@
         "12",
         0
       ]
+    },
+    "_meta": {
+      "title": "SamplerCustomAdvanced"
     }
   },
   "14": {
@@ -164,6 +197,9 @@
         "8",
         0
       ]
+    },
+    "_meta": {
+      "title": "VAEDecode"
     }
   },
   "15": {
@@ -177,6 +213,9 @@
         "17",
         0
       ]
+    },
+    "_meta": {
+      "title": "InpaintStitchImproved"
     }
   },
   "16": {
@@ -186,7 +225,10 @@
         "15",
         0
       ],
-      "filename_prefix": "PixlStash"
+      "filename_prefix": "Inpaint-QwenImage21"
+    },
+    "_meta": {
+      "title": "SaveImage"
     }
   },
   "17": {
@@ -196,6 +238,9 @@
         "14",
         0
       ]
+    },
+    "_meta": {
+      "title": "Drop the alpha the 2.1 VAE decodes"
     }
   },
   "18": {
@@ -214,12 +259,18 @@
         0
       ],
       "cfg": 1.0
+    },
+    "_meta": {
+      "title": "CFGGuider"
     }
   },
   "19": {
     "class_type": "KSamplerSelect",
     "inputs": {
       "sampler_name": "euler"
+    },
+    "_meta": {
+      "title": "KSamplerSelect"
     }
   },
   "20": {
@@ -232,12 +283,18 @@
       "scheduler": "simple",
       "steps": 25,
       "denoise": 1.0
+    },
+    "_meta": {
+      "title": "BasicScheduler"
     }
   },
   "21": {
     "class_type": "RandomNoise",
     "inputs": {
-      "noise_seed": 0
+      "noise_seed": 1
+    },
+    "_meta": {
+      "title": "RandomNoise"
     }
   }
 }
