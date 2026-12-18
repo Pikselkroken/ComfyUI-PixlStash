@@ -556,6 +556,44 @@ async def proxy_workflow_save_new(request: web.Request) -> web.Response:
     return await proxy_workflow_save(request, as_new=True)
 
 
+# The operations PixlStash has a guide for. Each goes into the upstream path.
+_OPERATIONS = frozenset(
+    {
+        "character_sheet",
+        "object_sheet",
+        "img2img",
+        "inpaint",
+        "outpaint",
+        "face_detailer",
+    }
+)
+
+
+async def proxy_operation_steps(request: web.Request) -> web.Response:
+    """Forward the canvas to PixlStash, which answers what it still lacks to be
+    a workflow for ``operation``.
+
+    ``guide_panel.js`` posts ``{operation, output}`` as the canvas changes.
+    PixlStash stores nothing of it. The steps are worked out there, so they
+    are ticked by the rule its own operation pages go by.
+    """
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not isinstance(body.get("output"), dict):
+        return _err("output must be a JSON object.", status=400)
+    operation = body.get("operation")
+    if not isinstance(operation, str) or operation not in _OPERATIONS:
+        return _err("operation must be one PixlStash has a guide for.", status=400)
+    return await _proxy_write(
+        request,
+        "post",
+        f"/api/v1/workflow-operations/{operation}/steps",
+        {"graph": body["output"]},
+    )
+
+
 async def proxy_version(request: web.Request) -> web.Response:
     try:
         client = _build_client(request)
@@ -621,6 +659,7 @@ def register_routes() -> None:
         r.post("/pixlstash/workflows/convert")(proxy_workflow_convert)
         r.post("/pixlstash/workflows/save")(proxy_workflow_save)
         r.post("/pixlstash/workflows/save_new")(proxy_workflow_save_new)
+        r.post("/pixlstash/operation_steps")(proxy_operation_steps)
         log.info("[PixlStash] Proxy routes registered.")
     except (ImportError, AttributeError) as exc:
         log.warning("[PixlStash] Could not register proxy routes: %s", exc)

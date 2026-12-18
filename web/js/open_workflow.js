@@ -52,19 +52,30 @@
  *   changes in it, always as a file of its own, and marked so that a save of
  *   it is sent as a new workflow (`NEW_TAG`).
  *
+ * - **To be changed for an operation**: a link from PixlStash's *Clone & edit*
+ *   also carries `pixlstash_guide`, the operation, and `pixlstash_guide_why`,
+ *   why PixlStash could not change the workflow itself. The operation goes into
+ *   the graph (`GUIDE_TAG`), and the guide panel opens on it (`guide_panel.js`).
+ *
  * The key is taken off the address at once, so reloading the tab does not
  * fetch the graph again over whatever the reader has changed since.
  */
 
 import { app } from "../../scripts/app.js";
 import {
-    FILE_TAG, KEY_RE, NEW_TAG, PEOPLE_LOADER, SHOW_PEOPLE, TAG, TOKEN_FIX, apiToken, flushCanvas, isUnsent,
-    linkedWorkflow, newOpening, noteReadVersion, notify, openings, quietly, rootGraph,
+    FILE_TAG, GUIDE_TAG, KEY_RE, NEW_TAG, OPERATIONS, PEOPLE_LOADER, SHOW_PEOPLE, TAG, TOKEN_FIX, apiToken,
+    flushCanvas, isUnsent, linkEvents, linkedWorkflow, newOpening, noteReadVersion, notify, openings, quietly, rootGraph,
 } from "./workflow_link.js";
 
 const PARAM = "pixlstash_workflow";
 // Beside it in the link: open the workflow's own nodes, none of this pack's.
 const ORIGINAL = "pixlstash_original";
+// Beside it in a Clone & edit link: the operation, and why PixlStash could not
+// change the workflow itself.
+const GUIDE = "pixlstash_guide";
+const GUIDE_WHY = "pixlstash_guide_why";
+// PixlStash sends no more; anything longer is not its link.
+const MAX_WHY = 300;
 // The folder of ComfyUI's workflows that opened workflows are saved in.
 const FOLDER = "workflows/pixlstash/";
 
@@ -81,10 +92,11 @@ function takeKeyFromUrl() {
     const key = url.searchParams.get(PARAM);
     if (key === null) return null;
     const original = url.searchParams.has(ORIGINAL);
-    url.searchParams.delete(PARAM);
-    url.searchParams.delete(ORIGINAL);
+    const operation = url.searchParams.get(GUIDE);
+    const why = (url.searchParams.get(GUIDE_WHY) ?? "").slice(0, MAX_WHY);
+    for (const name of [PARAM, ORIGINAL, GUIDE, GUIDE_WHY]) url.searchParams.delete(name);
     window.history.replaceState(window.history.state, "", url.toString());
-    return { key, original };
+    return { key, original, guide: OPERATIONS.includes(operation) ? { operation, why } : null };
 }
 
 /**
@@ -647,8 +659,9 @@ async function saveOpened(mine) {
 /**
  * Open the workflow `key`. `run` is what PixlStash holds a run from its Run
  * popup as: that run's graph opens instead, to be saved as a new workflow.
+ * `guide` is what it is to be changed for, `{ operation, why }`.
  */
-export async function openFromUrl(key, original = false, run = null) {
+export async function openFromUrl(key, original = false, run = null, guide = null) {
     if (!KEY_RE.test(key)) {
         notify("error", "That is not a PixlStash workflow link.");
         return;
@@ -750,6 +763,9 @@ export async function openFromUrl(key, original = false, run = null) {
     // carry it, and the workflow it opens would never save over itself.
     if (run) graph.extra[NEW_TAG] = true;
     else delete graph.extra[NEW_TAG];
+    // Only a link that asks for the guide: a kept layout could carry it.
+    if (guide) graph.extra[GUIDE_TAG] = guide.operation;
+    else delete graph.extra[GUIDE_TAG];
 
     // A layout that was used converts to the graph, so a loader for people
     // it kept holds nobody: it is where it was left, and no other is put on.
@@ -792,6 +808,7 @@ export async function openFromUrl(key, original = false, run = null) {
             12000,
         );
     }
+    if (guide) linkEvents.dispatchEvent(new CustomEvent("guide", { detail: guide.why }));
     // A graph rebuilt from a stored recipe can hold no seed, or name models
     // PixlStash has forgotten: say so, or the first queue fails unexplained.
     const parts = [];
@@ -822,11 +839,11 @@ app.registerExtension({
     name: "ComfyUI.PixlStash.OpenWorkflow",
 
     async setup() {
-        const { key, original } = takeKeyFromUrl() ?? {};
+        const { key, original, guide } = takeKeyFromUrl() ?? {};
         // Not awaited: `setup` is awaited by ComfyUI's start-up, and this has
         // to wait for the rest of that start-up to finish.
         if (key != null) {
-            openFromUrl(key, original).catch((err) => {
+            openFromUrl(key, original, null, guide).catch((err) => {
                 console.error("[PixlStash] could not open workflow", key, err);
                 notify("error", `Could not open that workflow: ${err.message}`);
             });
