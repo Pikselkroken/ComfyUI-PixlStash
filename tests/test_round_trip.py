@@ -14,7 +14,9 @@ save hook says so, and what the canvas shows of its link: *Save to PixlStash*
 greyed out where there is none, and a sign on the file PixlStash opened. And the run
 opened from PixlStash's Run popup (``web/js/open_run.js``): that it opens as
 a file of its own and is saved as a new workflow, never over the one it came
-from.
+from. A link from *Clone & edit* marks the canvas with the operation it is for
+and tells the guide panel (``tests/test_guide_panel.py``); any other link takes
+that mark off.
 
 Run in Node against a stand-in for ComfyUI's ``app``, so this is skipped where
 there is no ``node``.
@@ -36,7 +38,7 @@ DRIVER = r"""
 import { app } from "../../scripts/app.js";
 import { differsFrom, fileStem, keptPeopleLoader, placePeopleLoader, swapNodes, writeValues } from "./open_workflow.js";
 import { saveToPixlStash } from "./save_workflow.js";
-import { FILE_TAG, NEW_TAG, TAG, isUnsent, linkState, openings, quietly } from "./workflow_link.js";
+import { FILE_TAG, GUIDE_TAG, NEW_TAG, TAG, isUnsent, linkEvents, linkState, openings, quietly } from "./workflow_link.js";
 import { refreshLinkBadge } from "./link_badge.js";
 import "./open_run.js";
 
@@ -173,7 +175,7 @@ async function openLink(key, graph, also = "") {
     const sent = [];
     globalThis.window = {
         location: { href: `http://comfy.test/?pixlstash_workflow=${key}${also}` },
-        history: { replaceState() {} },
+        history: { replaceState(_state, _title, url) { globalThis.window.location.href = url; } },
     };
     globalThis.fetch = async (url, init) => {
         sent.push([String(url), init.method ?? "GET"]);
@@ -1012,6 +1014,22 @@ const LINKED = { [TAG]: AUTO, [FILE_TAG]: PATH };
     await openLink(OTHER, { name: "Listed", workflow: API, shelf_only: [] }, "&pixlstash_original=1");
     results.all_listed = { toasts };
 }
+{
+    // Clone & edit: the canvas says what it is for, and the panel is told why.
+    const told = [];
+    linkEvents.addEventListener("guide", ({ detail }) => told.push(detail));
+    const tag = () => app.rootGraph.extra[GUIDE_TAG] ?? null;
+    comfy();
+    await openLink(OTHER, { name: "Mine", workflow: API }, "&pixlstash_guide=inpaint&pixlstash_guide_why=" + "w".repeat(400));
+    const guided = { tag: tag(), told: [...told], address: globalThis.window.location.href };
+    // A kept layout that still carries the mark, opened by a plain link.
+    comfy();
+    await openLink(OTHER, { name: "Mine", workflow: API, editor: { nodes: [], extra: { [GUIDE_TAG]: "inpaint" } } });
+    const plain = { tag: tag(), told: told.length };
+    comfy();
+    await openLink(OTHER, { name: "Mine", workflow: API }, "&pixlstash_guide=<b>");
+    results.guided = { guided, plain, unknown: { tag: tag(), told: told.length } };
+}
 console.log(JSON.stringify(results));
 """
 
@@ -1065,6 +1083,16 @@ class RoundTripTests(unittest.TestCase):
 
     def test_an_original_comfyui_has_every_model_of_says_nothing(self):
         self.assertEqual(self.results["all_listed"]["toasts"], [])
+
+    def test_a_clone_and_edit_link_marks_the_canvas_and_tells_the_panel(self):
+        """Wrong if the mark or the reason stays on the address, if a reason of
+        any length gets through, or if a plain link keeps an old mark."""
+        got = self.results["guided"]
+        self.assertEqual(got["guided"]["tag"], "inpaint")
+        self.assertEqual(got["guided"]["told"], ["w" * 300])
+        self.assertNotIn("pixlstash", got["guided"]["address"])
+        self.assertEqual(got["plain"], {"tag": None, "told": 1})
+        self.assertEqual(got["unknown"], {"tag": None, "told": 1})
 
     def _one_toast(self, scenario, severity, says):
         [(got, detail)] = self.results[scenario]["toasts"]

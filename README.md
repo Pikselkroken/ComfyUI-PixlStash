@@ -324,6 +324,17 @@ with it is linked to the PixlStash workflow it came from:
   workflow from then on, so the saves after it are versions of that one.
   Needs PixlStash 1.12.
 
+- **Clone & edit opens a copy with the guide beside it.** Where PixlStash
+  cannot change a workflow for one of its operations (Inpaint, Outpaint, a
+  sheet, ...) itself, its **Clone & edit** opens a copy here. The **PixlStash
+  guide** in the sidebar lists the steps, ticks each as the canvas gets it, and
+  marks the node the next step is about. PixlStash works the steps out, by the
+  rule its own pages go by, from the graph this sends it as you edit; it stores
+  nothing until you save. Both the guide and the message over the canvas link
+  to the whole entry in PixlStash's Guide, which opens without signing in.
+  There is no link where ComfyUI is linked to the desktop app's own port, since
+  that port can change. Needs PixlStash 2.1.
+
 The save is sent when ComfyUI's own save finishes, by watching the workflow
 store's `saveWorkflow` action. That is ComfyUI's internal interface (checked
 against frontend 1.53), so on a ComfyUI where it is missing a toast says so

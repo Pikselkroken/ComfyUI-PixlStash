@@ -28,6 +28,25 @@ export const FILE_TAG = "pixlstash_file";
  */
 export const NEW_TAG = "pixlstash_save_as_new";
 
+/**
+ * The operation a workflow opened with *Clone & edit* is being changed for:
+ * the guide panel (`guide_panel.js`) shows that operation's steps on it.
+ */
+export const GUIDE_TAG = "pixlstash_guide";
+
+/** The operations PixlStash has a guide for. */
+export const OPERATIONS = [
+    "character_sheet", "object_sheet", "img2img", "inpaint", "outpaint", "face_detailer",
+];
+
+/**
+ * What the opener and the save hook tell the guide panel, neither knowing it:
+ * `"guide"` when a workflow opened to be changed for an operation, its
+ * `detail` saying why PixlStash could not change it; `"saved"` when PixlStash
+ * has a save.
+ */
+export const linkEvents = new EventTarget();
+
 /** A workflow id: `auto:` and the core hash, or `manual:` and a uuid hex. */
 export const KEY_RE = /^(?:auto:[0-9a-f]{64}|manual:[0-9a-f]{32})$/;
 

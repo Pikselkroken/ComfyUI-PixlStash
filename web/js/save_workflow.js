@@ -38,7 +38,7 @@ import { app } from "../../scripts/app.js";
 import { exportActiveWorkflow } from "./convert_workflow.js";
 import {
     FILE_TAG, NEW_TAG, PEOPLE_LOADER, TAG, TOKEN_FIX, apiToken, flushCanvas, isQuiet, leftOutSentences,
-    linkedFile, linkedWorkflow, markUnsent, noteReadVersion, notify, openings, quietly, readVersion,
+    linkEvents, linkedFile, linkedWorkflow, markUnsent, noteReadVersion, notify, openings, quietly, readVersion,
     rootGraph,
 } from "./workflow_link.js";
 
@@ -222,6 +222,7 @@ export async function saveToPixlStash(wf, { byHand = false } = {}) {
         );
     }
     for (const sentence of leftOutSentences(body.left_out)) sayOnce(path, "warn", sentence);
+    linkEvents.dispatchEvent(new Event("saved"));
 }
 
 /**
